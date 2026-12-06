@@ -9,11 +9,16 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        $password = str()->password(16);
-        $admin = new User(['name' => 'Admin', 'email' => 'admin@example.com', 'password' => $password]);
+        $email = config('attendance.admin_email');
+        $password = config('attendance.admin_password');
+
+        $admin = User::firstOrNew(['email' => $email]);
+        $admin->name = 'Admin';
+        $admin->password = $password;
         $admin->role = 'admin';
+        $admin->is_active = true;
         $admin->save();
 
-        $this->command->info("Admin password: $password");
+        $this->command->info("Admin seeded: $email");
     }
 }

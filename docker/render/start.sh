@@ -8,7 +8,7 @@ mkdir -p storage/app/mpdf storage/app/public/avatars storage/framework/cache sto
 chown -R www-data:www-data storage bootstrap/cache
 
 attempt=0
-until php artisan migrate --force; do
+until php artisan migrate --database=pgsql_direct --force; do
     attempt=$((attempt + 1))
     if [ "$attempt" -ge 15 ]; then
         echo "Migrations failed after 15 attempts." >&2

@@ -33,3 +33,5 @@ Thumbs.db
 .idea/
 .vscode/
 !/frontend/.vscode/extensions.json
+.neon
+node_modules/

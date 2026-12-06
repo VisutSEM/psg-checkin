@@ -8,6 +8,7 @@ x-backend-env: &backend-env
   DB_CONNECTION: pgsql
   DB_HOST: db
   DB_PORT: 5432
+  DB_SSLMODE: prefer
   DB_DATABASE: ${DB_DATABASE:-psg_checkin}
   DB_USERNAME: ${DB_USERNAME:-psg}
   DB_PASSWORD: ${DB_PASSWORD:-psg-secret-change-me}

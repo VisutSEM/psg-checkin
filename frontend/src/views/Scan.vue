@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { QrcodeStream } from 'vue-qrcode-reader'
-import { api } from '../api'
+import { api, assetUrl } from '../api'
 
 const router = useRouter()
 const me = ref(null)
@@ -91,7 +91,7 @@ const buttonState = computed(() => {
     return { label: `Check In • Early ${formatDiff(workStart - mins)}`, cls: 'btn-green' }
   }
   if (mins < lateAt) {
-    return { label: 'Check In • GOOD', cls: 'btn-green' }
+    return { label: 'Check In • GOOD', cls: 'btn-blue' }
   }
   return { label: `Check In • Late ${formatDiff(mins - workStart)}`, cls: 'btn-orange' }
 })
@@ -211,7 +211,7 @@ onUnmounted(() => clearInterval(clockTimer))
             Admin
           </button>
           <div class="avatar" :title="me?.name">
-            <img v-if="me?.avatar_url" :src="me.avatar_url" :alt="me?.name || 'Profile'" />
+            <img v-if="me?.avatar_url" :src="assetUrl(me.avatar_url)" :alt="me?.name || 'Profile'" />
             <span v-else>{{ initials }}</span>
           </div>
           <button type="button" class="btn btn-logout" @click="logout">Log out</button>
@@ -234,8 +234,12 @@ onUnmounted(() => clearInterval(clockTimer))
           <div class="time-box">
             <div class="time-top">
               <span class="time-label">Check-in</span>
-              <span v-if="me?.status" class="punctuality" :class="me.status === 'late' ? 'punctuality-late' : 'punctuality-ok'">
-                {{ me.status }}
+              <span
+                v-if="me?.status"
+                class="punctuality"
+                :class="me.status === 'late' ? 'punctuality-late' : me.status === 'good' ? 'punctuality-blue' : 'punctuality-ok'"
+              >
+                {{ me.status === 'good' ? 'GOOD' : me.status }}
               </span>
             </div>
             <strong class="time-value">{{ time(me?.today?.check_in_at) }}</strong>

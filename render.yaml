@@ -1,0 +1,53 @@
+databases:
+  - name: psg-checkin-db
+    databaseName: psg_checkin
+    user: psg
+    plan: free
+
+services:
+  - type: web
+    name: psg-checkin-api
+    runtime: docker
+    dockerfilePath: ./docker/render/Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /up
+    envVars:
+      - key: APP_NAME
+        value: PSG-Checkin
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: APP_KEY
+        sync: false
+      - key: APP_URL
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: DB_CONNECTION
+        value: pgsql
+      - key: DB_URL
+        fromDatabase:
+          name: psg-checkin-db
+          property: connectionString
+      - key: DB_SSLMODE
+        value: require
+      - key: QUEUE_CONNECTION
+        value: database
+      - key: CACHE_STORE
+        value: database
+      - key: SESSION_DRIVER
+        value: database
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: GPS_MAX_ACCURACY_M
+        value: "50"
+      - key: ATTENDANCE_WORK_START
+        value: "08:00"
+      - key: ATTENDANCE_LATE_AT
+        value: "08:16"
+      - key: ATTENDANCE_WORK_END
+        value: "17:00"
+      - key: RUN_EMBEDDED_WORKER
+        value: "true"

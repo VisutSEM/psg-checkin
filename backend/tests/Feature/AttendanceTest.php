@@ -83,25 +83,29 @@ class AttendanceTest extends TestCase
 
     public function test_check_in_punctuality_early_good_and_late_thresholds(): void
     {
-        // 07:48 -> Early 12m (green)
+        // 07:48 -> Early 12m (green) with Position
+        $earlyUser = User::factory()->create(['position' => 'Barista']);
+        $earlyUser->branches()->attach($this->branch);
+        Sanctum::actingAs($earlyUser);
         $this->travelTo(today()->setTime(7, 48));
         $this->scan()->assertOk()->assertJson(['action' => 'check_in', 'status' => 'early']);
-        Queue::assertPushed(SendTelegramMessage::class, fn ($job) => $job->text === "{$this->user->name} checked in 🟢 Early 12m\nBranch: Test");
+        Queue::assertPushed(SendTelegramMessage::class, fn ($job) => $job->text === "{$earlyUser->name} checked in 🟢 Early 12m\nPosition: Barista\nBranch: Test");
 
-        // Exactly 08:00 -> Good (green)
-        $goodAtEight = User::factory()->create();
+        // Exactly 08:00 -> Good (blue) with Position
+        $goodAtEight = User::factory()->create(['position' => 'Cashier']);
         $goodAtEight->branches()->attach($this->branch);
         Sanctum::actingAs($goodAtEight);
         $this->travelTo(today()->setTime(8, 0));
         $this->scan()->assertOk()->assertJson(['action' => 'check_in', 'status' => 'good']);
-        Queue::assertPushed(SendTelegramMessage::class, fn ($job) => $job->text === "{$goodAtEight->name} checked in 🟢 Good\nBranch: Test");
+        Queue::assertPushed(SendTelegramMessage::class, fn ($job) => $job->text === "{$goodAtEight->name} checked in 🔵 Good\nPosition: Cashier\nBranch: Test");
 
-        // 08:15 -> still Good (green)
+        // 08:15 -> still Good (blue)
         $goodAtFifteen = User::factory()->create();
         $goodAtFifteen->branches()->attach($this->branch);
         Sanctum::actingAs($goodAtFifteen);
         $this->travelTo(today()->setTime(8, 15));
         $this->scan()->assertOk()->assertJson(['action' => 'check_in', 'status' => 'good']);
+        Queue::assertPushed(SendTelegramMessage::class, fn ($job) => $job->text === "{$goodAtFifteen->name} checked in 🔵 Good\nBranch: Test");
 
         // 13:56 -> Late 5h 56m (red) with Position and Reason
         $late = User::factory()->create(['position' => 'Software Developer']);

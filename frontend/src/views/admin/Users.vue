@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { api } from '../../api'
+import { api, assetUrl } from '../../api'
 
 const props = defineProps({ role: { type: String, required: true } })
 const users = ref([])
@@ -30,7 +30,7 @@ const filtered = computed(() => {
 const displayAvatar = computed(() => {
   if (previewUrl.value) return previewUrl.value
   if (removeAvatar.value) return null
-  return form.value?.avatar_url || null
+  return assetUrl(form.value?.avatar_url)
 })
 
 function initials(name) {
@@ -298,7 +298,7 @@ onUnmounted(clearPreview)
               <td>
                 <div class="user-cell">
                   <div class="row-avatar">
-                    <img v-if="u.avatar_url" :src="u.avatar_url" :alt="u.name" />
+                    <img v-if="u.avatar_url" :src="assetUrl(u.avatar_url)" :alt="u.name" />
                     <span v-else>{{ initials(u.name) }}</span>
                   </div>
                   <span class="cell-name">{{ u.name }}</span>

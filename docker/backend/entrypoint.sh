@@ -1,13 +1,13 @@
 #!/bin/sh
 set -e
 
-mkdir -p storage/app/mpdf storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache
+mkdir -p storage/app/mpdf storage/app/public/avatars storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache
 chown -R www-data:www-data storage bootstrap/cache
 
-echo "Waiting for database ${DB_HOST:-db}:${DB_PORT:-3306}..."
+echo "Waiting for PostgreSQL ${DB_HOST:-db}:${DB_PORT:-5432}..."
 attempt=0
 until php -r '
-    $dsn = sprintf("mysql:host=%s;port=%s;dbname=%s", getenv("DB_HOST") ?: "db", getenv("DB_PORT") ?: "3306", getenv("DB_DATABASE") ?: "psg_checkin");
+    $dsn = sprintf("pgsql:host=%s;port=%s;dbname=%s", getenv("DB_HOST") ?: "db", getenv("DB_PORT") ?: "5432", getenv("DB_DATABASE") ?: "psg_checkin");
     try {
         new PDO($dsn, getenv("DB_USERNAME") ?: "psg", getenv("DB_PASSWORD") ?: "");
         exit(0);

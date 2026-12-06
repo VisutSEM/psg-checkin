@@ -4,9 +4,10 @@ x-backend-env: &backend-env
   APP_DEBUG: ${APP_DEBUG:-false}
   APP_KEY: ${APP_KEY:?Set APP_KEY in .env}
   APP_URL: ${APP_URL:-http://localhost:8080}
-  DB_CONNECTION: mysql
+  FRONTEND_URL: ${FRONTEND_URL:-*}
+  DB_CONNECTION: pgsql
   DB_HOST: db
-  DB_PORT: 3306
+  DB_PORT: 5432
   DB_DATABASE: ${DB_DATABASE:-psg_checkin}
   DB_USERNAME: ${DB_USERNAME:-psg}
   DB_PASSWORD: ${DB_PASSWORD:-psg-secret-change-me}
@@ -21,17 +22,16 @@ x-backend-env: &backend-env
 
 services:
   db:
-    image: mysql:8.4
+    image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      MYSQL_DATABASE: ${DB_DATABASE:-psg_checkin}
-      MYSQL_USER: ${DB_USERNAME:-psg}
-      MYSQL_PASSWORD: ${DB_PASSWORD:-psg-secret-change-me}
-      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root-secret-change-me}
+      POSTGRES_DB: ${DB_DATABASE:-psg_checkin}
+      POSTGRES_USER: ${DB_USERNAME:-psg}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-psg-secret-change-me}
     volumes:
-      - db_data:/var/lib/mysql
+      - db_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 20

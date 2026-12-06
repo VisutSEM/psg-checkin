@@ -1,6 +1,7 @@
 FROM php:8.4-fpm-alpine
 
 RUN apk add --no-cache \
+        postgresql-dev \
         freetype-dev \
         libjpeg-turbo-dev \
         libpng-dev \
@@ -11,6 +12,8 @@ RUN apk add --no-cache \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
     && docker-php-ext-install -j$(nproc) \
         gd \
+        pdo_pgsql \
+        pgsql \
         pdo_mysql \
         mbstring \
         zip \
@@ -28,7 +31,7 @@ RUN composer install --no-dev --no-interaction --optimize-autoloader --no-script
 
 COPY backend/ ./
 RUN rm -f .env \
-    && mkdir -p storage/app/mpdf storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
+    && mkdir -p storage/app/mpdf storage/app/public/avatars storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
     && php artisan package:discover --ansi \
     && chown -R www-data:www-data storage bootstrap/cache
 

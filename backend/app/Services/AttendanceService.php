@@ -101,27 +101,24 @@ class AttendanceService
     {
         if ($action === 'check_out') {
             $badge = $status === 'early' ? '🟠 Early' : '🔵 Good';
-
-            return "{$user->name} checked out {$badge}\nBranch: {$branch->name}";
+            $headline = "{$user->name} checked out {$badge}";
+        } elseif ($status === 'early') {
+            $headline = "{$user->name} checked in 🟢 Early {$attendance->punctualityDuration()}";
+        } elseif ($status === 'good') {
+            $headline = "{$user->name} checked in 🔵 Good";
+        } else {
+            $headline = "{$user->name} checked in 🔴 Late {$attendance->punctualityDuration()}";
         }
 
-        if ($status === 'early') {
-            $dur = $attendance->punctualityDuration();
-
-            return "{$user->name} checked in 🟢 Early {$dur}\nBranch: {$branch->name}";
-        }
-
-        if ($status === 'good') {
-            return "{$user->name} checked in 🟢 Good\nBranch: {$branch->name}";
-        }
-
-        $dur = $attendance->punctualityDuration();
-        $lines = ["{$user->name} checked in 🔴 Late {$dur}"];
+        $lines = [$headline];
         if (filled($user->position)) {
             $lines[] = "Position: {$user->position}";
         }
         $lines[] = "Branch: {$branch->name}";
-        $lines[] = 'Reason: ' . ($attendance->late_reason ?? '-');
+
+        if ($action === 'check_in' && $status === 'late') {
+            $lines[] = 'Reason: ' . ($attendance->late_reason ?? '-');
+        }
 
         return implode("\n", $lines);
     }

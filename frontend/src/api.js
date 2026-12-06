@@ -1,7 +1,15 @@
+const API_ORIGIN = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
+
+export function assetUrl(path) {
+  if (!path) return null
+  if (/^https?:\/\//i.test(path)) return path
+  return `${API_ORIGIN}${path}`
+}
+
 export async function api(path, { method = 'GET', body, headers = {} } = {}) {
   const token = localStorage.getItem('token')
   const isForm = typeof FormData !== 'undefined' && body instanceof FormData
-  const res = await fetch(`/api${path}`, {
+  const res = await fetch(`${API_ORIGIN}/api${path}`, {
     method,
     headers: {
       Accept: 'application/json',

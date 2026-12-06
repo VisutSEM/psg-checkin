@@ -1,0 +1,35 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+!.env.docker.example
+*.pem
+*.key
+
+# Dependencies & build output
+/backend/vendor/
+/frontend/node_modules/
+/frontend/dist/
+/frontend/dist-ssr/
+
+# Local databases & logs
+*.sqlite
+*.sqlite3
+*.sqlite-journal
+*.log
+
+# Runtime storage & caches
+/backend/storage/app/public/*
+!/backend/storage/app/public/.gitignore
+/backend/storage/app/mpdf/*
+!/backend/storage/app/mpdf/.gitignore
+/backend/storage/logs/*
+!/backend/storage/logs/.gitignore
+/backend/bootstrap/cache/*.php
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+!/frontend/.vscode/extensions.json

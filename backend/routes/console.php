@@ -6,17 +6,22 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
 
-Artisan::command('attendance:daily-report', function () {
+Artisan::command('attendance:daily-report {--pending : Only send branches without a sent report or with open check-outs}', function () {
     $date = today()->toDateString();
+    $pendingOnly = (bool) $this->option('pending');
 
     foreach (Attendance::whereDate('work_date', $date)->distinct()->pluck('branch_id') as $branchId) {
-        $sent = DB::table('branch_reports')->where('branch_id', $branchId)->whereDate('work_date', $date)->exists();
-        $open = Attendance::where('branch_id', $branchId)->whereDate('work_date', $date)->whereNull('check_out_at')->exists();
+        if ($pendingOnly) {
+            $sent = DB::table('branch_reports')->where('branch_id', $branchId)->whereDate('work_date', $date)->exists();
+            $open = Attendance::where('branch_id', $branchId)->whereDate('work_date', $date)->whereNull('check_out_at')->exists();
 
-        if (! $sent || $open) {
-            SendBranchReport::dispatch((int) $branchId, $date);
+            if ($sent && ! $open) {
+                continue;
+            }
         }
-    }
-})->purpose('Send reports still pending today');
 
-Schedule::command('attendance:daily-report')->dailyAt('23:55');
+        SendBranchReport::dispatch((int) $branchId, $date);
+    }
+})->purpose('Send daily attendance PDF reports for all branches with scans today');
+
+Schedule::command('attendance:daily-report')->dailyAt(config('attendance.daily_report_time', '17:30'));

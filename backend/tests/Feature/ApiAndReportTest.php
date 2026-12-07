@@ -163,6 +163,7 @@ class ApiAndReportTest extends TestCase
 
         Http::assertSent(fn ($req) => str_contains($req->url(), '/bottest-bot-token/sendDocument')
             && $req->isMultipart()
+            && str_contains($req->body(), 'Total users scanned: 1')
             && str_contains($req->body(), '%PDF-'));
 
         $this->assertDatabaseHas('branch_reports', [
@@ -208,9 +209,14 @@ class ApiAndReportTest extends TestCase
             'sent_at' => now(),
         ]);
 
-        $this->artisan('attendance:daily-report')->assertExitCode(0);
+        $this->artisan('attendance:daily-report --pending')->assertExitCode(0);
 
         Queue::assertPushed(SendBranchReport::class, fn ($job) => $job->branchId === $pendingBranch->id);
         Queue::assertNotPushed(SendBranchReport::class, fn ($job) => $job->branchId === $doneBranch->id);
+
+        // Full daily run (scheduled at 17:30) includes every branch with scans today.
+        $this->artisan('attendance:daily-report')->assertExitCode(0);
+
+        Queue::assertPushed(SendBranchReport::class, fn ($job) => $job->branchId === $doneBranch->id);
     }
 }

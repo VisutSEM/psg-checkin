@@ -36,9 +36,18 @@ class SendBranchReport implements ShouldQueue, ShouldBeUniqueUntilProcessing
             ->orderBy('check_in_at')
             ->get();
 
-        if ($rows->isEmpty()) {
+        if ($rows->isEmpty() || ! filled($branch->telegram_chat_id)) {
             return;
         }
+
+        $total = $rows->count();
+        $checkedOut = $rows->whereNotNull('check_out_at')->count();
+        $openCount = $total - $checkedOut;
+        $earlyCount = $rows->filter(fn ($row) => $row->checkInStatus() === 'early')->count();
+        $goodCount = $rows->filter(fn ($row) => $row->checkInStatus() === 'good')->count();
+        $lateCount = $rows->filter(fn ($row) => $row->checkInStatus() === 'late')->count();
+
+        $summary = compact('total', 'checkedOut', 'openCount', 'earlyCount', 'goodCount', 'lateCount');
 
         $tempDir = storage_path('app/mpdf');
         if (! is_dir($tempDir)) {
@@ -54,6 +63,7 @@ class SendBranchReport implements ShouldQueue, ShouldBeUniqueUntilProcessing
             'branch' => $branch,
             'date' => $this->date,
             'rows' => $rows,
+            'summary' => $summary,
         ])->render());
 
         $token = config('attendance.telegram_token');
@@ -62,7 +72,7 @@ class SendBranchReport implements ShouldQueue, ShouldBeUniqueUntilProcessing
             ->attach('document', $pdf->Output('', Destination::STRING_RETURN), "PSG-Checkin-{$this->branchId}-{$this->date}.pdf")
             ->post("https://api.telegram.org/bot{$token}/sendDocument", [
                 'chat_id' => $branch->telegram_chat_id,
-                'caption' => "Attendance report: {$branch->name} ({$this->date})",
+                'caption' => "Daily Attendance Report: {$branch->name} ({$this->date})\nTotal users scanned: {$total} (Early: {$earlyCount}, Good: {$goodCount}, Late: {$lateCount})\nChecked out: {$checkedOut} | Pending check-out: {$openCount}",
             ])
             ->throw();
 

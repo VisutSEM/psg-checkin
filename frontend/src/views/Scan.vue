@@ -15,15 +15,97 @@ const reason = ref('')
 const askingReason = ref(false)
 const reasonInput = ref(null)
 const nowTick = ref(Date.now())
+const pullDistance = ref(0)
+const isDragging = ref(false)
+const refreshing = ref(false)
+const PULL_THRESHOLD = 52
+const MAX_PULL = 84
 let clockTimer
+let touchStartY = null
+let wheelTimer = null
 
-const load = async () => {
-  loadingProfile.value = true
+const pullProgress = computed(() => Math.min(1, pullDistance.value / PULL_THRESHOLD))
+const pullReady = computed(() => pullDistance.value >= PULL_THRESHOLD)
+
+const load = async (silent = false) => {
+  if (!silent) loadingProfile.value = true
   try {
     me.value = await api('/me')
   } finally {
-    loadingProfile.value = false
+    if (!silent) loadingProfile.value = false
   }
+}
+
+async function triggerRefresh() {
+  if (refreshing.value) return
+  refreshing.value = true
+  pullDistance.value = PULL_THRESHOLD
+  nowTick.value = Date.now()
+  try {
+    await Promise.all([load(true), new Promise((r) => setTimeout(r, 350))])
+  } catch (e) {
+    show(e.message, true)
+  } finally {
+    refreshing.value = false
+    pullDistance.value = 0
+  }
+}
+
+function canPull() {
+  return window.scrollY <= 0 && !refreshing.value && !scanning.value && !askingReason.value && !busy.value
+}
+
+function onTouchStart(e) {
+  if (!canPull() || e.touches.length !== 1) {
+    touchStartY = null
+    return
+  }
+  touchStartY = e.touches[0].clientY
+  isDragging.value = true
+}
+
+function onTouchMove(e) {
+  if (touchStartY === null || e.touches.length !== 1) return
+  if (window.scrollY > 0) {
+    touchStartY = null
+    isDragging.value = false
+    pullDistance.value = 0
+    return
+  }
+  const dy = e.touches[0].clientY - touchStartY
+  if (dy <= 0) {
+    pullDistance.value = 0
+    return
+  }
+  if (dy > 8 && e.cancelable) e.preventDefault()
+  pullDistance.value = Math.min(MAX_PULL, dy * 0.45)
+}
+
+function onTouchEnd() {
+  if (touchStartY === null) return
+  touchStartY = null
+  isDragging.value = false
+  if (pullDistance.value >= PULL_THRESHOLD) {
+    triggerRefresh()
+  } else {
+    pullDistance.value = 0
+  }
+}
+
+function onWheel(e) {
+  if (!canPull() || e.deltaY >= 0) {
+    if (e.deltaY > 0 && pullDistance.value > 0) pullDistance.value = 0
+    return
+  }
+  pullDistance.value = Math.min(MAX_PULL, pullDistance.value + Math.abs(e.deltaY) * 0.3)
+  clearTimeout(wheelTimer)
+  wheelTimer = setTimeout(() => {
+    if (pullDistance.value >= PULL_THRESHOLD) {
+      triggerRefresh()
+    } else {
+      pullDistance.value = 0
+    }
+  }, 180)
 }
 
 const time = (v) => (v ? new Date(v).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '--:--')
@@ -45,6 +127,13 @@ const initials = computed(() => {
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase() ?? '')
     .join('')
+})
+
+const positionLabel = computed(() => {
+  if (me.value?.position?.trim()) return me.value.position.trim()
+  if (me.value?.role === 'hr') return 'HR'
+  if (me.value?.role === 'admin') return 'Admin'
+  return me.value ? 'Staff' : ''
 })
 
 const shiftState = computed(() => {
@@ -182,16 +271,54 @@ onMounted(() => {
   }, 1000)
 })
 
-onUnmounted(() => clearInterval(clockTimer))
+onUnmounted(() => {
+  clearInterval(clockTimer)
+  clearTimeout(wheelTimer)
+})
 </script>
 
 <template>
-  <div class="mobile-shell">
+  <div
+    class="mobile-shell scan-shell"
+    @touchstart.passive="onTouchStart"
+    @touchmove="onTouchMove"
+    @touchend="onTouchEnd"
+    @touchcancel="onTouchEnd"
+    @wheel.passive="onWheel"
+  >
+    <div
+      class="pull-indicator"
+      :class="{ visible: pullDistance > 4 || refreshing, ready: pullReady, spinning: refreshing, dragging: isDragging }"
+      :style="{ height: refreshing ? '52px' : `${Math.round(pullDistance)}px` }"
+      aria-live="polite"
+    >
+      <div class="pull-bubble">
+        <span v-if="refreshing" class="spinner pull-spinner" aria-hidden="true"></span>
+        <svg
+          v-else
+          class="pull-arrow"
+          :style="{ transform: `rotate(${pullReady ? 180 : Math.round(pullProgress * 160)}deg)` }"
+          width="15"
+          height="15"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.4"
+          aria-hidden="true"
+        >
+          <path d="M12 5v14M19 12l-7 7-7-7" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <span class="pull-text">
+          {{ refreshing ? 'Refreshing...' : pullReady ? 'Release to refresh' : 'Pull to refresh' }}
+        </span>
+      </div>
+    </div>
+
     <div class="mobile-inner scan-layout">
       <header class="topbar">
         <div class="topbar-brand">
           <span class="mini-mark" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
               <rect x="3" y="3" width="7" height="7" rx="1.5" />
               <rect x="14" y="3" width="7" height="7" rx="1.5" />
               <rect x="3" y="14" width="7" height="7" rx="1.5" />
@@ -220,9 +347,10 @@ onUnmounted(() => clearInterval(clockTimer))
 
       <section class="card status-card">
         <div class="status-head">
-          <div>
+          <div class="staff-identity">
             <p class="date-label">{{ todayLabel }}</p>
             <h1 class="staff-name">{{ loadingProfile ? 'Loading...' : me?.name || 'Staff' }}</h1>
+            <p v-if="!loadingProfile && positionLabel" class="staff-position">{{ positionLabel }}</p>
           </div>
           <span class="pill" :class="`pill-${shiftState.key}`">
             <span class="pill-dot" aria-hidden="true"></span>
@@ -385,6 +513,61 @@ onUnmounted(() => clearInterval(clockTimer))
 </template>
 
 <style scoped>
+.scan-shell {
+  overscroll-behavior-y: contain;
+}
+
+.pull-indicator {
+  width: 100%;
+  max-width: 440px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  opacity: 0;
+  transition: height 0.22s ease, opacity 0.18s ease;
+  pointer-events: none;
+}
+
+.pull-indicator.dragging {
+  transition: opacity 0.12s ease;
+}
+
+.pull-indicator.visible {
+  opacity: 1;
+}
+
+.pull-bubble {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 14px -4px rgba(15, 23, 42, 0.12);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.pull-indicator.ready .pull-bubble,
+.pull-indicator.spinning .pull-bubble {
+  color: var(--primary);
+  border-color: var(--primary-border);
+  background: var(--primary-soft);
+}
+
+.pull-arrow {
+  transition: transform 0.15s ease;
+  flex-shrink: 0;
+}
+
+.pull-spinner {
+  width: 14px;
+  height: 14px;
+}
+
 .scan-layout {
   display: flex;
   flex-direction: column;
@@ -395,27 +578,29 @@ onUnmounted(() => clearInterval(clockTimer))
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 4px 2px;
+  min-height: 56px;
+  padding: 8px 2px;
 }
 
 .topbar-brand {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
 }
 
 .mini-mark {
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
   background: var(--primary);
   color: #ffffff;
   display: grid;
   place-items: center;
+  flex-shrink: 0;
 }
 
 .brand-name {
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 700;
   letter-spacing: -0.01em;
 }
@@ -423,21 +608,29 @@ onUnmounted(() => clearInterval(clockTimer))
 .topbar-user {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
 
 .avatar {
-  width: 32px;
-  height: 32px;
+  width: 38px;
+  height: 38px;
   border-radius: 999px;
   background: var(--primary-soft);
   border: 1px solid var(--primary-border);
   color: var(--primary);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   display: grid;
   place-items: center;
   overflow: hidden;
+  flex-shrink: 0;
+}
+
+.topbar .btn-ghost,
+.topbar .btn-logout {
+  padding: 9px 14px;
+  font-size: 14px;
+  border-radius: 11px;
 }
 
 .avatar img {
@@ -459,6 +652,10 @@ onUnmounted(() => clearInterval(clockTimer))
   margin-bottom: 16px;
 }
 
+.staff-identity {
+  min-width: 0;
+}
+
 .date-label {
   margin: 0;
   font-size: 12px;
@@ -474,6 +671,14 @@ onUnmounted(() => clearInterval(clockTimer))
   font-weight: 700;
   letter-spacing: -0.01em;
   line-height: 1.25;
+}
+
+.staff-position {
+  margin: 2px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+  line-height: 1.35;
 }
 
 .pill {

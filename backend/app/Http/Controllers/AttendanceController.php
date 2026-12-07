@@ -15,6 +15,7 @@ class AttendanceController extends Controller
         return [
             'name' => $request->user()->name,
             'role' => $request->user()->role,
+            'position' => $request->user()->position,
             'avatar_url' => $request->user()->avatar_url,
             'today' => $today,
             'status' => $today?->checkInStatus(),

@@ -166,7 +166,11 @@ class AdminTest extends TestCase
         $this->app['auth']->forgetGuards();
         $this->withToken($login['token'])->getJson('/api/me')
             ->assertOk()
-            ->assertJson(['role' => 'hr', 'avatar_url' => $created['avatar_url']]);
+            ->assertJson([
+                'role' => 'hr',
+                'position' => 'Software Developer',
+                'avatar_url' => $created['avatar_url'],
+            ]);
 
         // Remove avatar via update
         $this->actingRole('admin');

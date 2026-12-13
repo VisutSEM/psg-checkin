@@ -6,9 +6,27 @@ const router = useRouter()
 const showSplash = ref(true)
 let splashTimer = null
 
+const preventGesture = (e) => e.preventDefault()
+const preventPinchMove = (e) => {
+  if (e.touches && e.touches.length > 1) e.preventDefault()
+}
+const preventWheelZoom = (e) => {
+  if (e.ctrlKey || e.metaKey) e.preventDefault()
+}
+const preventKeyZoom = (e) => {
+  if ((e.ctrlKey || e.metaKey) && ['+', '-', '=', '0'].includes(e.key)) e.preventDefault()
+}
+
 onMounted(async () => {
+  document.addEventListener('gesturestart', preventGesture, { passive: false })
+  document.addEventListener('gesturechange', preventGesture, { passive: false })
+  document.addEventListener('gestureend', preventGesture, { passive: false })
+  document.addEventListener('touchmove', preventPinchMove, { passive: false })
+  window.addEventListener('wheel', preventWheelZoom, { passive: false })
+  window.addEventListener('keydown', preventKeyZoom)
+
   const minDelay = new Promise((resolve) => {
-    splashTimer = setTimeout(resolve, 800)
+    splashTimer = setTimeout(resolve, 2500)
   })
   await Promise.all([router.isReady(), minDelay])
   showSplash.value = false
@@ -16,6 +34,12 @@ onMounted(async () => {
 
 onUnmounted(() => {
   clearTimeout(splashTimer)
+  document.removeEventListener('gesturestart', preventGesture)
+  document.removeEventListener('gesturechange', preventGesture)
+  document.removeEventListener('gestureend', preventGesture)
+  document.removeEventListener('touchmove', preventPinchMove)
+  window.removeEventListener('wheel', preventWheelZoom)
+  window.removeEventListener('keydown', preventKeyZoom)
 })
 </script>
 
@@ -94,6 +118,14 @@ body {
   font-family: 'Inter', 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  touch-action: pan-x pan-y;
+  -webkit-text-size-adjust: 100%;
+}
+
+button,
+input,
+a {
+  touch-action: manipulation;
 }
 
 button,

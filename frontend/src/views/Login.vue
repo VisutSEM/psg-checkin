@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '../api'
+import { clearSession } from '../session'
 
 const router = useRouter()
 const loginId = ref('')
@@ -20,6 +21,7 @@ async function login() {
       body: { login: loginId.value.trim(), password: password.value },
     })
     localStorage.setItem('token', token)
+    clearSession()
     router.push(role === 'staff' ? '/' : '/admin')
   } catch (e) {
     error.value = e.message

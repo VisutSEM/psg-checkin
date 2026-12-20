@@ -1,22 +1,34 @@
 <script setup>
-import { onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { api } from '../../api'
+import { clearSession, loadSession, session } from '../../session'
 import Users from './Users.vue'
 import Branches from './Branches.vue'
 
+const route = useRoute()
 const router = useRouter()
-const role = ref('')
-const userName = ref('')
-const tab = ref('staff')
 const loadError = ref('')
+
+const role = computed(() => session.user?.role || '')
+const userName = computed(() => session.user?.name || '')
+const allowedTabs = computed(() => (role.value === 'admin' ? ['staff', 'hr', 'branches'] : ['staff']))
+
+const tab = computed(() => {
+  const requested = typeof route.query.tab === 'string' ? route.query.tab : 'staff'
+  return allowedTabs.value.includes(requested) ? requested : 'staff'
+})
+
+function selectTab(next) {
+  if (!allowedTabs.value.includes(next)) return
+  router.replace({ path: '/admin', query: next === 'staff' ? {} : { tab: next } })
+}
 
 onMounted(async () => {
   try {
-    const me = await api('/me')
+    const me = await loadSession()
+    if (!me) return
     if (me.role === 'staff') return router.replace('/')
-    role.value = me.role
-    userName.value = me.name
   } catch (e) {
     loadError.value = e.message
   }
@@ -25,6 +37,7 @@ onMounted(async () => {
 async function logout() {
   await api('/logout', { method: 'POST' }).catch(() => {})
   localStorage.removeItem('token')
+  clearSession()
   router.push('/login')
 }
 </script>
@@ -35,7 +48,7 @@ async function logout() {
       <div class="alert alert-error" role="alert">{{ loadError }}</div>
     </div>
 
-    <div v-else-if="!role" class="admin-loading">
+    <div v-else-if="!role || role === 'staff'" class="admin-loading">
       <span class="spinner" aria-hidden="true"></span>
       <span>Loading workspace...</span>
     </div>
@@ -66,7 +79,7 @@ async function logout() {
               type="button"
               class="tab-btn"
               :class="{ active: tab === 'staff' }"
-              @click="tab = 'staff'"
+              @click="selectTab('staff')"
             >
               Staff
             </button>
@@ -75,7 +88,7 @@ async function logout() {
               type="button"
               class="tab-btn"
               :class="{ active: tab === 'hr' }"
-              @click="tab = 'hr'"
+              @click="selectTab('hr')"
             >
               HR
             </button>
@@ -84,7 +97,7 @@ async function logout() {
               type="button"
               class="tab-btn"
               :class="{ active: tab === 'branches' }"
-              @click="tab = 'branches'"
+              @click="selectTab('branches')"
             >
               Branches
             </button>
@@ -241,5 +254,11 @@ async function logout() {
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+@media (max-width: 720px) {
+  .tabs {
+    display: none;
+  }
 }
 </style>

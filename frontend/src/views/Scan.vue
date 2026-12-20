@@ -3,9 +3,10 @@ import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { QrcodeStream } from 'vue-qrcode-reader'
 import { api, assetUrl } from '../api'
+import { clearSession, loadSession, session } from '../session'
 
 const router = useRouter()
-const me = ref(null)
+const me = computed(() => session.user)
 const loadingProfile = ref(true)
 const scanning = ref(false)
 const busy = ref(false)
@@ -30,7 +31,7 @@ const pullReady = computed(() => pullDistance.value >= PULL_THRESHOLD)
 const load = async (silent = false) => {
   if (!silent) loadingProfile.value = true
   try {
-    me.value = await api('/me')
+    await loadSession(silent)
   } finally {
     if (!silent) loadingProfile.value = false
   }
@@ -250,7 +251,7 @@ async function onDetect(codes) {
     const statusLabel = result.status ? ` (${result.status[0].toUpperCase()}${result.status.slice(1)})` : ''
     show(`${result.action === 'check_in' ? 'Checked in' : 'Checked out'}${statusLabel} at ${result.branch}`, result.status === 'late')
     reason.value = ''
-    await load()
+    await load(true)
   } catch (e) {
     show(e.message, true)
   } finally {
@@ -261,6 +262,7 @@ async function onDetect(codes) {
 async function logout() {
   await api('/logout', { method: 'POST' }).catch(() => {})
   localStorage.removeItem('token')
+  clearSession()
   router.push('/login')
 }
 
@@ -329,14 +331,6 @@ onUnmounted(() => {
         </div>
 
         <div class="topbar-user">
-          <button
-            v-if="me?.role && me.role !== 'staff'"
-            type="button"
-            class="btn btn-ghost"
-            @click="router.push('/admin')"
-          >
-            Admin
-          </button>
           <div class="avatar" :title="me?.name">
             <img v-if="me?.avatar_url" :src="assetUrl(me.avatar_url)" :alt="me?.name || 'Profile'" />
             <span v-else>{{ initials }}</span>
@@ -626,7 +620,6 @@ onUnmounted(() => {
   flex-shrink: 0;
 }
 
-.topbar .btn-ghost,
 .topbar .btn-logout {
   padding: 9px 14px;
   font-size: 14px;

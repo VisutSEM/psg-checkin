@@ -1,9 +1,15 @@
 <script setup>
-import { onMounted, onUnmounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import BottomNav from './components/BottomNav.vue'
+import { clearSession, loadSession, session } from './session'
 
+const route = useRoute()
 const router = useRouter()
 const showSplash = ref(true)
+const showBottomNav = computed(
+  () => Boolean(route.meta.nav) && Boolean(localStorage.getItem('token')) && Boolean(session.user),
+)
 let splashTimer = null
 
 const preventGesture = (e) => e.preventDefault()
@@ -28,9 +34,21 @@ onMounted(async () => {
   const minDelay = new Promise((resolve) => {
     splashTimer = setTimeout(resolve, 2500)
   })
-  await Promise.all([router.isReady(), minDelay])
+  const sessionTask = localStorage.getItem('token') ? loadSession().catch(() => {}) : Promise.resolve()
+  await Promise.all([router.isReady(), sessionTask, minDelay])
   showSplash.value = false
 })
+
+watch(
+  () => route.fullPath,
+  () => {
+    if (route.meta.auth && localStorage.getItem('token')) {
+      loadSession().catch(() => {})
+    } else if (!localStorage.getItem('token')) {
+      clearSession()
+    }
+  },
+)
 
 onUnmounted(() => {
   clearTimeout(splashTimer)
@@ -73,7 +91,10 @@ onUnmounted(() => {
     </div>
   </Transition>
 
-  <RouterView />
+  <div class="app-frame" :class="{ 'with-bottom-nav': showBottomNav }">
+    <RouterView />
+    <BottomNav v-if="showBottomNav" />
+  </div>
 </template>
 
 <style>
@@ -147,6 +168,14 @@ input {
 .mobile-inner {
   width: 100%;
   max-width: 440px;
+}
+
+.app-frame.with-bottom-nav .mobile-shell {
+  padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px));
+}
+
+.app-frame.with-bottom-nav .admin-shell {
+  padding-bottom: calc(116px + env(safe-area-inset-bottom, 0px));
 }
 
 .card {
